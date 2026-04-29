@@ -25,6 +25,7 @@
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/SharedReadingClient.h"
 #include "util/ScreenshotUtil.h"
 
 namespace {
@@ -100,6 +101,24 @@ void EpubReaderActivity::onEnter() {
 
 void EpubReaderActivity::onExit() {
   Activity::onExit();
+
+  // Push the latest progress to the shared-reading relay before tearing down.
+  // No-op when feature isn't configured or WiFi isn't already up; we don't
+  // bring up the radio here (battery cost). The sleep-entry path catches the
+  // miss with bringUpWifi=true.
+  if (epub && SharedReadingClient::isConfigured()) {
+    int currentPage = section ? section->currentPage : 0;
+    int pageCount = section ? section->pageCount : 0;
+    float bookProgress = 0.0f;
+    if (epub->getBookSize() > 0 && pageCount > 0) {
+      const float chapterProgress = static_cast<float>(currentPage) / static_cast<float>(pageCount);
+      bookProgress = epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
+    }
+    const uint8_t pct = static_cast<uint8_t>(clampPercent(static_cast<int>(bookProgress + 0.5f)));
+    SharedReadingClient::rememberReadingState(epub->getPath(), epub->getTitle(), epub->getAuthor(), pct);
+    SharedReadingClient::pushLocalStatus(epub->getPath(), epub->getTitle(), epub->getAuthor(), pct,
+                                         /*bringUpWifi=*/false, /*timeoutMs=*/8000);
+  }
 
   // Reset orientation back to portrait for the rest of the UI
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
@@ -731,6 +750,21 @@ void EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     LOG_DBG("ERS", "Progress saved: Chapter %d, Page %d", spineIndex, currentPage);
   } else {
     LOG_ERR("ERS", "Could not save progress!");
+  }
+
+  // Mirror the latest state to SharedReadingClient. This is cheap (in-memory),
+  // and lets the sleep-entry path replay it. The heartbeat also opportunistically
+  // pushes if WiFi is already up and 15+ minutes have passed since last push.
+  if (epub && SharedReadingClient::isConfigured()) {
+    float bookProgress = 0.0f;
+    if (epub->getBookSize() > 0 && pageCount > 0) {
+      const float chapterProgress = static_cast<float>(currentPage) / static_cast<float>(pageCount);
+      bookProgress = epub->calculateProgress(spineIndex, chapterProgress) * 100.0f;
+    }
+    const uint8_t pct = static_cast<uint8_t>(clampPercent(static_cast<int>(bookProgress + 0.5f)));
+    SharedReadingClient::rememberReadingState(epub->getPath(), epub->getTitle(), epub->getAuthor(), pct);
+    SharedReadingClient::heartbeatPushIfDue(epub->getPath(), epub->getTitle(), epub->getAuthor(), pct,
+                                            /*minIntervalMs=*/15UL * 60UL * 1000UL);
   }
 }
 void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int orientedMarginTop,

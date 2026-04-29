@@ -82,6 +82,17 @@ inline const std::vector<SettingInfo>& getSettingsList() {
       SettingInfo::Toggle(StrId::STR_SHOW_HIDDEN_FILES, &CrossPointSettings::showHiddenFiles, "showHiddenFiles",
                           StrId::STR_CAT_SYSTEM),
 
+      // --- Shared Reading (persisted via SettingsList; UI lives in SharedReadingSettingsActivity) ---
+      // No category -> excluded from device Settings tabs and from web settings UI.
+      SettingInfo::Toggle(StrId::STR_SHARED_READING, &CrossPointSettings::sharedReadingEnabled, "sharedReadingEnabled"),
+      SettingInfo::String(StrId::STR_SHARED_READING_PAIR_CODE, CrossPointSettings::getInstance().sharedReadingPairCode,
+                          sizeof(CrossPointSettings::getInstance().sharedReadingPairCode), "sharedReadingPairCode"),
+      SettingInfo::String(StrId::STR_NONE_OPT, CrossPointSettings::getInstance().sharedReadingDeviceId,
+                          sizeof(CrossPointSettings::getInstance().sharedReadingDeviceId), "sharedReadingDeviceId"),
+      SettingInfo::String(StrId::STR_NONE_OPT, CrossPointSettings::getInstance().sharedReadingPeerDeviceId,
+                          sizeof(CrossPointSettings::getInstance().sharedReadingPeerDeviceId),
+                          "sharedReadingPeerDeviceId"),
+
       // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
       SettingInfo::DynamicString(
           StrId::STR_KOREADER_USERNAME, [] { return KOREADER_STORE.getUsername(); },

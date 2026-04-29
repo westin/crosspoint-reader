@@ -21,10 +21,12 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/SharedReadingClient.h"
 #include "util/ButtonNavigator.h"
 #include "util/ScreenshotUtil.h"
 
@@ -186,6 +188,16 @@ void enterDeepSleep() {
 
   activityManager.goToSleep();
 
+  // Last chance to push the user's latest reading state to the peer before
+  // we lose power. Only fires if shared reading is configured AND we have a
+  // remembered reading state from this session AND a known WiFi to bring up.
+  // Hard-bounded inside the client at ~10s so sleep never stalls.
+  if (SharedReadingClient::isConfigured() && SharedReadingClient::hasRememberedReadingState() &&
+      !WIFI_STORE.getLastConnectedSsid().empty()) {
+    GUI.drawPopup(renderer, tr(STR_SHARING_PROGRESS));
+    SharedReadingClient::pushOnSleep();
+  }
+
   display.deepSleep();
   LOG_DBG("MAIN", "Entering deep sleep");
 
@@ -259,6 +271,8 @@ void setup() {
   I18N.loadSettings();
   KOREADER_STORE.loadFromFile();
   OPDS_STORE.loadFromFile();
+  WIFI_STORE.loadFromFile();
+  SharedReadingClient::begin();
   UITheme::getInstance().reload();
   ButtonNavigator::setMappedInputManager(mappedInputManager);
 

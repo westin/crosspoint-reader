@@ -1,9 +1,15 @@
 #pragma once
+#include <freertos/FreeRTOS.h>
+#include <freertos/event_groups.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+
 #include <functional>
 #include <vector>
 
 #include "../Activity.h"
 #include "./FileBrowserActivity.h"
+#include "PeerStatus.h"
 #include "util/ButtonNavigator.h"
 
 struct RecentBook;
@@ -20,6 +26,26 @@ class HomeActivity final : public Activity {
   bool coverBufferStored = false;  // Track if cover buffer is stored
   uint8_t* coverBuffer = nullptr;  // HomeActivity's own buffer for cover image
   std::vector<RecentBook> recentBooks;
+
+  // ---- Shared Reading peer status ----
+  // Background task fetches the peer's status periodically when WiFi is up.
+  // The task NEVER touches renderer / activity state directly: it writes the
+  // result to `stagedPeer` under `stageMutex` and sets `peerStatusDirty`.
+  // loop() consumes the flag on the activity thread and triggers a redraw.
+  PeerStatus currentPeer;                             // owned by activity thread, used by render()
+  PeerStatus stagedPeer;                              // written by pull task under stageMutex
+  uint64_t currentServerNow = 0;                      // reference time for "ago" formatting
+  uint64_t stagedServerNow = 0;                       // ditto, written by pull task
+  SemaphoreHandle_t stageMutex = nullptr;             // guards stagedPeer / stagedServerNow
+  EventGroupHandle_t pullStop = nullptr;              // bit0 = stop request, bit1 = task exited
+  TaskHandle_t pullTask = nullptr;                    // 8 KB stack, deleted in onExit()
+  volatile bool peerStatusDirty = false;              // set by task, cleared by loop()
+  volatile bool pullInFlight = false;                 // for the strip's "syncing" indicator
+  bool peerStatusFeatureEnabled = false;              // cached SETTINGS state at onEnter
+  static void pullTaskTrampoline(void* param);
+  void pullTaskBody();
+  // ----
+
   void onSelectBook(const std::string& path);
   void onFileBrowserOpen();
   void onRecentsOpen();

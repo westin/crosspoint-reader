@@ -19,6 +19,7 @@
 #include "XtcReaderChapterSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/SharedReadingClient.h"
 
 namespace {
 constexpr unsigned long skipPageMs = 700;
@@ -48,6 +49,16 @@ void XtcReaderActivity::onEnter() {
 
 void XtcReaderActivity::onExit() {
   Activity::onExit();
+
+  if (xtc && SharedReadingClient::isConfigured()) {
+    const uint32_t total = xtc->getPageCount();
+    const uint8_t pct = total > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / total) : 0;
+    const std::string title = xtc->getTitle();
+    const std::string author = xtc->getAuthor();
+    SharedReadingClient::rememberReadingState(xtc->getPath(), title, author, pct);
+    SharedReadingClient::pushLocalStatus(xtc->getPath(), title, author, pct, /*bringUpWifi=*/false,
+                                         /*timeoutMs=*/8000);
+  }
 
   APP_STATE.readerActivityLoadCount = 0;
   APP_STATE.saveToFile();
@@ -336,6 +347,16 @@ void XtcReaderActivity::saveProgress() const {
     data[3] = (currentPage >> 24) & 0xFF;
     f.write(data, 4);
     f.close();
+  }
+
+  if (xtc && SharedReadingClient::isConfigured()) {
+    const uint32_t total = xtc->getPageCount();
+    const uint8_t pct = total > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / total) : 0;
+    const std::string title = xtc->getTitle();
+    const std::string author = xtc->getAuthor();
+    SharedReadingClient::rememberReadingState(xtc->getPath(), title, author, pct);
+    SharedReadingClient::heartbeatPushIfDue(xtc->getPath(), title, author, pct,
+                                            /*minIntervalMs=*/15UL * 60UL * 1000UL);
   }
 }
 

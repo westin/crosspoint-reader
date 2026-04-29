@@ -14,6 +14,7 @@
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/SharedReadingClient.h"
 
 namespace {
 constexpr size_t CHUNK_SIZE = 8 * 1024;  // 8KB chunk for reading
@@ -46,6 +47,13 @@ void TxtReaderActivity::onEnter() {
 
 void TxtReaderActivity::onExit() {
   Activity::onExit();
+
+  if (txt && SharedReadingClient::isConfigured()) {
+    const uint8_t pct = totalPages > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / totalPages) : 0;
+    const std::string title = txt->getTitle();
+    SharedReadingClient::rememberReadingState(txt->getPath(), title, "", pct);
+    SharedReadingClient::pushLocalStatus(txt->getPath(), title, "", pct, /*bringUpWifi=*/false, /*timeoutMs=*/8000);
+  }
 
   // Reset orientation back to portrait for the rest of the UI
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
@@ -405,6 +413,14 @@ void TxtReaderActivity::saveProgress() const {
     data[2] = 0;
     data[3] = 0;
     f.write(data, 4);
+  }
+
+  if (txt && SharedReadingClient::isConfigured()) {
+    const uint8_t pct = totalPages > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / totalPages) : 0;
+    const std::string title = txt->getTitle();
+    SharedReadingClient::rememberReadingState(txt->getPath(), title, "", pct);
+    SharedReadingClient::heartbeatPushIfDue(txt->getPath(), title, "", pct,
+                                            /*minIntervalMs=*/15UL * 60UL * 1000UL);
   }
 }
 

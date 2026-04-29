@@ -10,6 +10,7 @@
 #include <string>
 
 #include "I18n.h"
+#include "PeerStatus.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -644,6 +645,86 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     // Invert text when the tile is selected, to contrast with the filled background
     renderer.drawText(UI_10_FONT_ID, textX, textY, label, selectedIndex != i);
   }
+}
+
+namespace {
+
+// Format the peer's last-update epoch as "Nm ago" / "Nh ago" / "Nd ago".
+// `nowEpoch` is the reference time. Falls back to "recently" when either
+// timestamp looks unreliable (i.e. before NTP has run).
+std::string formatLastSeen(uint64_t epoch, uint64_t nowEpoch) {
+  if (epoch == 0 || nowEpoch == 0 || nowEpoch < epoch) return std::string(tr(STR_LAST_SEEN_RECENTLY));
+  const uint64_t deltaSec = nowEpoch - epoch;
+  char buf[24];
+  if (deltaSec < 60) {
+    return std::string(tr(STR_LAST_SEEN_NOW));
+  } else if (deltaSec < 3600) {
+    snprintf(buf, sizeof(buf), tr(STR_LAST_SEEN_MINUTES), static_cast<int>(deltaSec / 60));
+  } else if (deltaSec < 86400) {
+    snprintf(buf, sizeof(buf), tr(STR_LAST_SEEN_HOURS), static_cast<int>(deltaSec / 3600));
+  } else {
+    snprintf(buf, sizeof(buf), tr(STR_LAST_SEEN_DAYS), static_cast<int>(deltaSec / 86400));
+  }
+  return std::string(buf);
+}
+
+}  // namespace
+
+void BaseTheme::drawPeerStatusStrip(GfxRenderer& renderer, Rect rect, const PeerStatus& peer, uint64_t nowEpoch,
+                                    bool isSyncing) const {
+  // Dividing line above the strip to separate it from the menu visually.
+  renderer.drawLine(rect.x + BaseMetrics::values.contentSidePadding, rect.y,
+                    rect.x + rect.width - BaseMetrics::values.contentSidePadding, rect.y);
+
+  const int contentX = rect.x + BaseMetrics::values.contentSidePadding;
+  const int contentRight = rect.x + rect.width - BaseMetrics::values.contentSidePadding;
+
+  if (!peer.isValid()) {
+    // Empty placeholder state.
+    renderer.drawText(SMALL_FONT_ID, contentX, rect.y + 12, tr(STR_NO_PEER_DATA));
+    if (isSyncing) {
+      // Tiny "syncing" pip (filled square) at far right.
+      renderer.fillRect(contentRight - 6, rect.y + 14, 4, 4, true);
+    }
+    return;
+  }
+
+  // Top row: heading + "last seen Nm ago" right-aligned + optional syncing pip.
+  const std::string lastSeen = formatLastSeen(peer.epoch, nowEpoch);
+  const int lastSeenWidth = renderer.getTextWidth(SMALL_FONT_ID, lastSeen.c_str());
+  renderer.drawText(SMALL_FONT_ID, contentX, rect.y + 6, tr(STR_PEER_LAST_READING));
+  renderer.drawText(SMALL_FONT_ID, contentRight - lastSeenWidth - (isSyncing ? 10 : 0), rect.y + 6, lastSeen.c_str());
+  if (isSyncing) {
+    renderer.fillRect(contentRight - 6, rect.y + 8, 4, 4, true);
+  }
+
+  // Middle row: book title (truncated to fit), bold UI 12.
+  const int titleY = rect.y + 22;
+  const std::string truncatedTitle =
+      renderer.truncatedText(UI_12_FONT_ID, peer.title.c_str(), contentRight - contentX, EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, contentX, titleY, truncatedTitle.c_str(), true, EpdFontFamily::BOLD);
+
+  // Author line (only if present), small font.
+  int progressBarY = titleY + 22;
+  if (!peer.author.empty()) {
+    const std::string truncatedAuthor =
+        renderer.truncatedText(SMALL_FONT_ID, peer.author.c_str(), contentRight - contentX, EpdFontFamily::REGULAR);
+    renderer.drawText(SMALL_FONT_ID, contentX, titleY + 18, truncatedAuthor.c_str());
+    progressBarY = titleY + 36;
+  }
+
+  // Bottom row: thin progress bar with percentage to the right.
+  constexpr int barHeight = 6;
+  char pctBuf[8];
+  snprintf(pctBuf, sizeof(pctBuf), "%d%%", peer.progressPct);
+  const int pctWidth = renderer.getTextWidth(SMALL_FONT_ID, pctBuf);
+  const int barWidth = contentRight - contentX - pctWidth - 8;
+  if (barWidth > 20) {
+    renderer.drawRect(contentX, progressBarY, barWidth, barHeight);
+    const int fill = (barWidth - 4) * peer.progressPct / 100;
+    if (fill > 0) renderer.fillRect(contentX + 2, progressBarY + 2, fill, barHeight - 4);
+  }
+  renderer.drawText(SMALL_FONT_ID, contentRight - pctWidth, progressBarY - 4, pctBuf);
 }
 
 Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {

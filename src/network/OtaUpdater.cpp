@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <Logging.h>
 
+#include "SharedReadingClient.h"
 #include "esp_http_client.h"
 #include "esp_https_ota.h"
 #include "esp_wifi.h"
@@ -204,6 +205,10 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate() {
   if (!isUpdateNewer()) {
     return UPDATE_OLDER_ERROR;
   }
+
+  // Make sure shared-reading isn't holding any HTTPS / mbedtls state when OTA
+  // takes over the radio. ESP32-C3 only has one TLS slot at a time.
+  SharedReadingClient::shutdown();
 
   esp_https_ota_handle_t ota_handle = NULL;
   esp_err_t esp_err;

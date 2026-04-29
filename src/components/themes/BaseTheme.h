@@ -8,6 +8,7 @@
 
 class GfxRenderer;
 struct RecentBook;
+struct PeerStatus;
 
 struct Rect {
   int x;
@@ -151,6 +152,20 @@ class BaseTheme {
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<std::string(int index)>& buttonLabel,
                               const std::function<UIIcon(int index)>& rowIcon) const;
+  // Renders the home-screen "Friend is reading" strip showing the paired
+  // device's last-read book + progress + "last seen Nm ago".
+  // `nowEpoch` is the reference time used to compute the relative age (so the
+  // home pull task can pin the strip to a relay-provided server time when the
+  // local clock isn't NTP-synced). Pass an empty PeerStatus to render the
+  // "Waiting for friend's progress..." placeholder.
+  // `isSyncing` toggles a small indicator glyph while a pull is in flight.
+  virtual void drawPeerStatusStrip(GfxRenderer& renderer, Rect rect, const PeerStatus& peer, uint64_t nowEpoch,
+                                   bool isSyncing) const;
+
+  // Vertical space the peer-status strip claims when shown. Used by HomeActivity
+  // to shrink the button-menu rect.
+  static constexpr int peerStatusStripHeight = 80;
+
   virtual Rect drawPopup(const GfxRenderer& renderer, const char* message) const;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
   virtual void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,

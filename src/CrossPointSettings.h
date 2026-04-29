@@ -200,6 +200,19 @@ class CrossPointSettings {
   // Image rendering mode in EPUB reader
   uint8_t imageRendering = IMAGES_DISPLAY;
 
+  // Shared Reading: opt-in feature that mirrors the OTHER paired device's
+  // last-read book + progress on this device's home screen.
+  uint8_t sharedReadingEnabled = 0;
+  // Pair code: 6 uppercase chars from [A-HJ-NP-Z2-9] (no ambiguous 0/O/1/I).
+  // Both paired devices must enter the same code.
+  char sharedReadingPairCode[7] = "";
+  // Stable per-device id: 8 hex chars derived from MAC + random salt.
+  // Cached so we don't depend on WiFi being initialized to read it.
+  char sharedReadingDeviceId[9] = "";
+  // Peer's deviceId (trust on first use): on the first successful pull the
+  // observed peer id is locked in; later entries with other ids are ignored.
+  char sharedReadingPeerDeviceId[9] = "";
+
   ~CrossPointSettings() = default;
 
   // Get singleton instance
