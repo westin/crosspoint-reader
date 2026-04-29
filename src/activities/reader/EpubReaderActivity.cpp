@@ -755,7 +755,7 @@ void EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   // Mirror the latest state to SharedReadingClient. This is cheap (in-memory),
   // and lets the sleep-entry path replay it. The heartbeat also opportunistically
   // pushes if WiFi is already up and 15+ minutes have passed since last push.
-  if (epub && SharedReadingClient::isConfigured()) {
+  if (SharedReadingClient::isConfigured()) {
     float bookProgress = 0.0f;
     if (epub->getBookSize() > 0 && pageCount > 0) {
       const float chapterProgress = static_cast<float>(currentPage) / static_cast<float>(pageCount);

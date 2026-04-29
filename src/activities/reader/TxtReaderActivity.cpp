@@ -415,7 +415,7 @@ void TxtReaderActivity::saveProgress() const {
     f.write(data, 4);
   }
 
-  if (txt && SharedReadingClient::isConfigured()) {
+  if (SharedReadingClient::isConfigured()) {
     const uint8_t pct = totalPages > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / totalPages) : 0;
     const std::string title = txt->getTitle();
     SharedReadingClient::rememberReadingState(txt->getPath(), title, "", pct);

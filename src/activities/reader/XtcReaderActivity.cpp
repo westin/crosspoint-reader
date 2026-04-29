@@ -349,7 +349,7 @@ void XtcReaderActivity::saveProgress() const {
     f.close();
   }
 
-  if (xtc && SharedReadingClient::isConfigured()) {
+  if (SharedReadingClient::isConfigured()) {
     const uint32_t total = xtc->getPageCount();
     const uint8_t pct = total > 0 ? static_cast<uint8_t>(((currentPage + 1) * 100) / total) : 0;
     const std::string title = xtc->getTitle();
